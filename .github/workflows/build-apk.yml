@@ -1,0 +1,55 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Unzip source
+        run: |
+          unzip -o cf-optimizer-android-v1.0.zip -d extracted
+          find extracted -maxdepth 4 -type f | sort
+      - name: Build debug APK
+        run: |
+          set -e
+          SETTINGS=$(find extracted -maxdepth 3 \( -name settings.gradle -o -name settings.gradle.kts \) -print | head -n 1)
+          if [ -n "$SETTINGS" ]; then
+            ROOT=$(dirname "$SETTINGS")
+          elif [ -f extracted/build.gradle ] || [ -f extracted/build.gradle.kts ]; then
+            ROOT=extracted
+          else
+            BUILD=$(find extracted -maxdepth 3 \( -name build.gradle -o -name build.gradle.kts \) -print | head -n 1)
+            ROOT=$(dirname "$BUILD")
+          fi
+          echo "Project root: $ROOT"
+          ls -la "$ROOT"
+          cd "$ROOT"
+          if [ -n "$ANDROID_HOME" ]; then echo "sdk.dir=$ANDROID_HOME" > local.properties; fi
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle --version
+            gradle assembleDebug --stacktrace
+          fi
+          APK=$(find . -path '*/build/outputs/apk/debug/*.apk' -type f | head -n 1)
+          if [ -z "$APK" ]; then APK=$(find . -name '*.apk' -type f | head -n 1); fi
+          echo "APK: $APK"
+          test -n "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/youxuan-android.apk"
+          ls -lh "$GITHUB_WORKSPACE/youxuan-android.apk"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: youxuan-android.apk
+          path: youxuan-android.apk
