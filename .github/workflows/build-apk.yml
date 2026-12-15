@@ -17,7 +17,7 @@ jobs:
           java-version: '17'
       - name: Unzip source
         run: |
-          unzip -o cf-optimizer-android-v2.2.zip -d extracted
+          unzip -o cf-optimizer-android-v2.3.zip -d extracted
           find extracted -maxdepth 4 -type f | sort
       - name: Build debug APK
         run: |
